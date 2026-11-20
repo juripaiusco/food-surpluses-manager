@@ -12,6 +12,8 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // Rilascio lock scheda assistito via navigator.sendBeacon (non può
+        // inviare header X-XSRF-TOKEN). Agisce solo col token UUID del lock.
+        'customers/*/lock/release',
     ];
 }

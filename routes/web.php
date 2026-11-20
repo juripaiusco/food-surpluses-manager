@@ -8,6 +8,7 @@ use App\Http\Controllers\User;
 use App\Http\Controllers\Order;
 use App\Http\Controllers\Product;
 use App\Http\Controllers\Customer;
+use App\Http\Controllers\CustomerLock;
 use App\Http\Controllers\Job;
 use App\Http\Controllers\JobReports;
 use App\Http\Controllers\Retail;
@@ -93,6 +94,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/customers/destroy/{id}', [Customer::class, 'destroy'])->name('customers.destroy');
     Route::get('/customers/active/{id}', [Customer::class, 'active'])->name('customers.active');
     Route::get('/customers/view_reception/{id}', [Customer::class, 'view_reception'])->name('customers.view_reception');
+
+    Route::post('/customers/{id}/lock/heartbeat', [CustomerLock::class, 'heartbeat'])->name('customers.lock.heartbeat');
+    Route::post('/customers/{id}/lock/release', [CustomerLock::class, 'release'])->name('customers.lock.release');
+    Route::post('/customers/{id}/lock/force', [CustomerLock::class, 'force'])->name('customers.lock.force');
 
     Route::get('/jobs-listen', [Job::class, 'index'])->name('jobs_listen.index');
     Route::get('/jobs-listen/create', [Job::class, 'create'])->name('jobs_listen.create');

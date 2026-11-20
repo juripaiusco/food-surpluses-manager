@@ -9,6 +9,7 @@ import Table from "@/Components/Table/Table.vue";
 import {__} from "@/extComponents/Translations";
 import FormModJobs from "@/Components/FormModJobs.vue";
 import {useModJobsValidation} from "@/Composables/useModJobsValidation";
+import {useCustomerLock} from "@/Composables/useCustomerLock";
 import {computed, ref, watch} from "vue";
 import {isArray} from "es-toolkit/compat";
 import ItemData from "@/PagesComponents/Dashboard/ItemData.vue";
@@ -31,6 +32,8 @@ const form = useForm(dataForm);
 let save_redirect = ref(true);
 
 useModJobsValidation(form);
+
+const {lost: lockLost} = useCustomerLock(form, () => props.data);
 
 async function submit() {
     // Verifico se sono stati compilati tutti i campi
@@ -331,6 +334,11 @@ function formatCurrency(value) {
 
             <div v-if="error" class="alert alert-danger text-center !text-lg !font-bold !p-4 !border-2 !border-red-600 !mb-6">
                 {{ error }}
+            </div>
+
+            <div v-if="lockLost" class="alert alert-danger text-center !text-lg !font-bold !p-4 !border-2 !border-red-600 !mb-6">
+                Attenzione: la scheda è stata sbloccata<span v-if="lockLost.holder"> ed è ora aperta da {{ lockLost.holder.user }} (modulo {{ lockLost.holder.module }})</span>.
+                Le modifiche NON possono essere salvate: annota i dati e riapri la scheda più tardi.
             </div>
 
             <h2 class="text-3xl mb-2">Dati Assistito</h2>
@@ -731,10 +739,12 @@ function formatCurrency(value) {
                        class="btn btn-secondary w-[100px]">Annulla</a> -->
 
                     <button type="submit"
+                            :disabled="!!lockLost"
                             @click="save_redirect = false"
                             class="btn btn-primary ml-2 w-[100px]">Aggiorna</button>
 
                     <button type="submit"
+                            :disabled="!!lockLost"
                             @click="save_redirect = true"
                             class="btn btn-success ml-2 w-[100px]">Salva</button>
 

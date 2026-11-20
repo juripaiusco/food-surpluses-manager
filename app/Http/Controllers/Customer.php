@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\CustomerModJob;
+use App\Services\CustomerLockService;
 use App\Services\CustomerModJobService;
+use App\Services\CustomerSaveGuard;
 use App\Services\JobDynamicFieldProcessor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -260,6 +262,21 @@ class Customer extends Controller
 
         $data->saveRedirect = Redirect::back()->getTargetUrl();
 
+        if (request('saveRedirectURL')) {
+            $data->saveRedirect = request('saveRedirectURL');
+        }
+
+        $lock = CustomerLockService::acquire((int) $id, (int) auth()->id(), 'customers');
+        if (!$lock['ok']) {
+            return Inertia::render('Customers/Locked', [
+                'customer' => $data->only(['id', 'number', 'name', 'surname']),
+                'holder' => $lock['holder'],
+                'module' => 'customers',
+                'backUrl' => $data->saveRedirect,
+                'error' => request()->session()->get('flash.error'),
+            ]);
+        }
+
         $job_settings = CustomerModJobService::sectionsForModule('customers');
         $mod_jobs_schema_model = json_decode(json_encode($job_settings), true);
 
@@ -273,6 +290,10 @@ class Customer extends Controller
         );
         $data->customers_mod_jobs_schema = $hydrated['schema'];
         $data->customers_mod_jobs_values = $hydrated['values'];
+
+        foreach (CustomerSaveGuard::editMeta($data, $customer_mod_jobs, $lock['token']) as $key => $value) {
+            $data->{$key} = $value;
+        }
 
         return Inertia::render('Customers/Form', [
             'data' => $data,
@@ -295,11 +316,19 @@ class Customer extends Controller
             'points_renew'  => ['required'],
         ]);
 
+        $guardError = CustomerSaveGuard::check($request, (int) $id);
+        if ($guardError) {
+            $request->session()->flash('flash.error', $guardError);
+            return to_route('customers.edit', ['id' => $id]);
+        }
+
         $jobError = JobDynamicFieldProcessor::exe($request, (int) $id);
         if ($jobError) {
             $request->session()->flash('flash.error', $jobError);
             return to_route('customers.edit', ['id' => $id]);
         }
+
+        $lockToken = $request->input('lock_token');
 
         $saveRedirect = $request['saveRedirect'];
 
@@ -317,6 +346,8 @@ class Customer extends Controller
             $request['customers_mod_jobs_schema'],
             $request['customers_mod_jobs_values'] ?? []
         );
+        // aggiornato sempre: è la "versione" della scheda usata da CustomerSaveGuard
+        $customer_mod_jobs->updated_at = now();
         $customer_mod_jobs->save();
 
         unset($request['order']);
@@ -328,9 +359,11 @@ class Customer extends Controller
 
         $customer = \App\Models\Customer::find($id);
 
-        $customer->fill($request->all());
+        $customer->fill(CustomerSaveGuard::customerAttributes($request));
 
         $customer->save();
+
+        CustomerLockService::release((int) $id, $lockToken);
 
         return Redirect::to($saveRedirect);
     }

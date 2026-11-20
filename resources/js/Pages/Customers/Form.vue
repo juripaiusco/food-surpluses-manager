@@ -10,6 +10,7 @@ import Table from "@/Components/Table/Table.vue";
 import {__} from "@/extComponents/Translations";
 import FormModJobs from "@/Components/FormModJobs.vue";
 import {useModJobsValidation} from "@/Composables/useModJobsValidation";
+import {useCustomerLock} from "@/Composables/useCustomerLock";
 
 const props = defineProps({
 
@@ -26,6 +27,8 @@ const dataForm = Object.fromEntries(Object.entries(props.data).map((v) => {
 const form = useForm(dataForm);
 
 useModJobsValidation(form);
+
+const {lost: lockLost} = useCustomerLock(form, () => props.data);
 
 </script>
 
@@ -45,6 +48,11 @@ useModJobsValidation(form);
 
             <div v-if="error" class="alert alert-danger text-center !text-lg !font-bold !p-4 !border-2 !border-red-600 !mb-6">
                 {{ error }}
+            </div>
+
+            <div v-if="lockLost" class="alert alert-danger text-center !text-lg !font-bold !p-4 !border-2 !border-red-600 !mb-6">
+                Attenzione: la scheda è stata sbloccata<span v-if="lockLost.holder"> ed è ora aperta da {{ lockLost.holder.user }} (modulo {{ lockLost.holder.module }})</span>.
+                Le modifiche NON possono essere salvate: annota i dati e riapri la scheda più tardi.
             </div>
 
             <h2 class="text-3xl mb-2">Dati Assistito</h2>
@@ -429,6 +437,7 @@ useModJobsValidation(form);
                        class="btn btn-secondary w-[100px]">Annulla</a>
 
                     <button type="submit"
+                            :disabled="!!lockLost"
                             class="btn btn-success ml-2 w-[100px]">Salva</button>
 
                 </div>
