@@ -6,7 +6,6 @@ namespace App\Services;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use NigroSimone\CodiceFiscale;
 
 class JobDynamicFieldProcessor
 {
@@ -178,8 +177,7 @@ class JobDynamicFieldProcessor
 
         $value = strtoupper(trim($value));
 
-        $cf = new CodiceFiscale();
-        if (!$cf->validaCodiceFiscale($value)) {
+        if (!CodiceFiscaleValidator::valida($value)) {
             $label = JobDynamicFieldProcessor::resolvePersonLabel($groupPath, $fieldName, $request);
             return $label ? "Codice Fiscale non valido: {$label}" : "Codice Fiscale non valido";
         }
