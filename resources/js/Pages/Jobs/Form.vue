@@ -56,9 +56,61 @@ async function submit() {
 }
 
 function safeNumber(value) {
-    const n = parseFloat(value);
+    // accetta anche la virgola decimale (es. "250,50"), come il report Saldo
+    const n = parseFloat(String(value ?? '').replace(',', '.'));
     return isNaN(n) ? 0 : n;
 }
+
+function calcAge(birthday) {
+    if (!birthday) return null;
+    const d = new Date(birthday);
+    if (isNaN(d)) return null;
+    const today = new Date();
+    let age = today.getFullYear() - d.getFullYear();
+    const m = today.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+    return age;
+}
+
+function formatDate(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    return isNaN(d) ? value : d.toLocaleDateString('it-IT');
+}
+
+// Assistito + componenti famiglia (gruppo dinamico mod_jobs_famiglia_comp, _1, _2, ...)
+const familyMembers = computed(() => {
+    const values = form.customers_mod_jobs_values || {};
+    const list = [];
+
+    const birthday = values.mod_jobs_anagrafica_birthday_data;
+    list.push({
+        name: capitalizeWords(`${form.name || ''} ${form.surname || ''}`.trim()),
+        relation: 'Assistito',
+        birthday: birthday,
+        age: calcAge(birthday),
+    });
+
+    Object.keys(values)
+        .filter(key => key === 'mod_jobs_famiglia_comp' || /^mod_jobs_famiglia_comp_\d+$/.test(key))
+        .sort((a, b) => (parseInt(a.split('_').pop()) || 0) - (parseInt(b.split('_').pop()) || 0))
+        .forEach(key => {
+            const obj = values[key];
+            if (!obj || typeof obj !== 'object') return;
+
+            const fullName = `${obj.mod_jobs_famiglia_comp_nome || ''} ${obj.mod_jobs_famiglia_comp_cognome || ''}`.trim();
+            if (!fullName && !obj.mod_jobs_famiglia_comp_birthday_data) return;
+
+            list.push({
+                name: capitalizeWords(fullName),
+                relation: obj.mod_jobs_famiglia_comp_relazione || '',
+                birthday: obj.mod_jobs_famiglia_comp_birthday_data,
+                age: calcAge(obj.mod_jobs_famiglia_comp_birthday_data),
+            });
+        });
+
+    return list;
+});
 
 function sumByPrefix(data, prefix, field) {
     let sum = 0;
@@ -147,6 +199,18 @@ function get_income_list(data) {
     let outcome_fields = [
         'mod_jobs_famiglia_abitazione_importo',
 
+        // spese ricorrenti (sezione 05 Famiglia), etichetta = descrizione inserita
+        {
+            type: 'field',
+            field: 'mod_jobs_famiglia_spese_importo',
+            map: (values) => ({
+                label: 'Spese ricorrenti' + (values.mod_jobs_famiglia_spese_tipo
+                    ? "\n" + values.mod_jobs_famiglia_spese_tipo
+                    : ''),
+                value: safeNumber(values.mod_jobs_famiglia_spese_importo)
+            })
+        },
+
         {
             type: 'group',
             prefix: 'mod_jobs_famiglia_comp',
@@ -221,6 +285,15 @@ function get_income_list(data) {
                     data.customers_mod_jobs_values[field]
                 ));
             });
+        }
+
+        if (typeof field === 'object' && field.type === 'field') {
+            const mapped = field.map(data.customers_mod_jobs_values);
+            income[1].sum += mapped.value;
+
+            if (mapped.value > 0) {
+                income[1].list.push(mapped);
+            }
         }
 
         if (typeof field === 'object' && field.type === 'group') {
@@ -852,6 +925,34 @@ function formatCurrency(value) {
                     </Box>
 
                 </div>
+
+            </div>
+
+            <h3 class="text-2xl mt-8 mb-2">
+                Componenti famiglia
+                <span class="text-lg">({{ familyMembers.length }})</span>
+            </h3>
+
+            <div class="border border-gray-200 rounded-md">
+
+                <table class="table table-striped table-sm !mb-0">
+                    <thead>
+                    <tr>
+                        <th class="text-left">Nome e cognome</th>
+                        <th class="text-left">Relazione</th>
+                        <th class="text-center w-[20%]">Data di nascita</th>
+                        <th class="text-center w-[10%]">Età</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="(member, index) in familyMembers" :key="index">
+                        <td class="text-left" :class="{'font-bold': index === 0}">{{ member.name || '-' }}</td>
+                        <td class="text-left">{{ member.relation || '-' }}</td>
+                        <td class="text-center">{{ formatDate(member.birthday) || '-' }}</td>
+                        <td class="text-center">{{ member.age ?? '-' }}</td>
+                    </tr>
+                    </tbody>
+                </table>
 
             </div>
 
