@@ -125,6 +125,19 @@ defineProps({
             </template>
         </tr>
         </tbody>
+        <!-- Riga totali: colonne con struct.total === true (es. report con "total": true nello schema) -->
+        <tfoot v-if="data.structure?.some(s => s.total === true) && data.data?.length">
+        <tr class="font-bold border-t-2 border-gray-400">
+            <template v-for="(struct, i) in data.structure">
+                <td class="align-middle" :class="struct.class">
+                    <template v-if="struct.total === true">
+                        {{ show({ [struct.field]: sumColumn(data.data, struct.field) }, { field: struct.field, format: struct.format }) }}
+                    </template>
+                    <template v-else-if="i === 0">Totale</template>
+                </td>
+            </template>
+        </tr>
+        </tfoot>
     </table>
 
 </template>
@@ -136,6 +149,14 @@ export default {
         return {}
     },
     methods: {
+        sumColumn (rows, field) {
+            const sum = rows.reduce((s, r) => {
+                const n = Number(r[field]);
+                return s + (isNaN(n) ? 0 : n);
+            }, 0);
+            // evita residui floating point (es. 0.1 + 0.2)
+            return Math.round(sum * 100) / 100;
+        },
         show (d, struct) {
 
             // START - Genero il dato

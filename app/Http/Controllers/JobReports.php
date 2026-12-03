@@ -355,6 +355,19 @@ class JobReports extends Controller
             return $ordered;
         });
 
+        // Riga totali per le colonne con "total": true nello schema (come il <tfoot> di Table.vue)
+        $totalColumns = array_column(array_filter($schema, fn ($c) => !empty($c['total'])), 'field');
+
+        if ($totalColumns && $data->isNotEmpty()) {
+            $totals = [];
+            foreach ($columns as $i => $col) {
+                $totals[$col] = in_array($col, $totalColumns, true)
+                    ? round($data->sum(fn ($r) => is_numeric($r[$col]) ? (float) $r[$col] : 0), 2)
+                    : ($i === 0 ? 'Totale' : null);
+            }
+            $data->push($totals);
+        }
+
         return Excel::download(
             new ReportExport($data, $labels),
             $results->report->title . '-' . date('YmdHis') . '.xlsx'
